@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ResumenCambios } from "@/lib/cambios";
-import { crearLink, revocarLink, type VersionItinerario } from "./acciones";
+import { crearLink, linkDeVersion, metricasDeLink, revocarLink, type MetricasLink, type VersionItinerario } from "./acciones";
 import { VistaItinerario } from "./itinerario";
 
 const usd = (n: number) => `USD ${Math.abs(n).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
@@ -123,15 +123,39 @@ function LinkCliente({ consultaId, version }: { consultaId: string; version: num
   const [codigo, setCodigo] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [metricas, setMetricas] = useState<MetricasLink | null>(null);
   const direccion = codigo ? `${window.location.origin}/v/${codigo}` : "";
+
+  // Si la versión ya tiene un link vigente, lo muestra con sus métricas.
+  useEffect(() => {
+    let activo = true;
+    linkDeVersion(consultaId, version).then((r) => {
+      if (activo && r) {
+        setCodigo(r.codigo);
+        setMetricas(r.metricas);
+      }
+    });
+    return () => {
+      activo = false;
+    };
+  }, [consultaId, version]);
 
   async function crear() {
     setOcupado(true);
     setAviso(null);
     const r = await crearLink(consultaId, version);
     setOcupado(false);
-    if (r.ok) setCodigo(r.codigo);
-    else setAviso(r.error);
+    if (r.ok) {
+      setCodigo(r.codigo);
+      setMetricas(await metricasDeLink(r.codigo));
+    } else setAviso(r.error);
+  }
+
+  async function actualizar() {
+    if (!codigo) return;
+    setOcupado(true);
+    setMetricas(await metricasDeLink(codigo));
+    setOcupado(false);
   }
 
   async function copiar() {
@@ -150,6 +174,7 @@ function LinkCliente({ consultaId, version }: { consultaId: string; version: num
     setOcupado(false);
     if (r.ok) {
       setCodigo(null);
+      setMetricas(null);
       setAviso("Link revocado: ya no se puede abrir.");
     } else setAviso("No se pudo revocar. Probá de nuevo.");
   }
@@ -201,12 +226,51 @@ function LinkCliente({ consultaId, version }: { consultaId: string; version: num
               Revocar
             </button>
           </div>
+          {metricas && <ResumenMetricas m={metricas} onActualizar={actualizar} ocupado={ocupado} />}
         </>
       )}
       {aviso && (
         <p role="status" className="text-xs text-zinc-700">
           {aviso}
         </p>
+      )}
+    </div>
+  );
+}
+
+const hora = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires" });
+
+function tiempo(segundos: number) {
+  if (segundos < 60) return `${segundos} s`;
+  return `${Math.floor(segundos / 60)} min ${segundos % 60} s`;
+}
+
+function ResumenMetricas({ m, onActualizar, ocupado }: { m: MetricasLink; onActualizar: () => void; ocupado: boolean }) {
+  return (
+    <div className="flex flex-col gap-1 border-t border-zinc-200 pt-2 text-sm text-zinc-800">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold text-zinc-900">Qué hizo el cliente</p>
+        <button type="button" onClick={onActualizar} disabled={ocupado} className="text-xs font-medium text-teal-800 underline disabled:opacity-50">
+          Actualizar
+        </button>
+      </div>
+      {m.aperturas === 0 ? (
+        <p className="text-zinc-600">Todavía no lo abrió nadie.</p>
+      ) : (
+        <>
+          <p>
+            Abierto <span className="font-medium">{m.aperturas}</span> {m.aperturas === 1 ? "vez" : "veces"} desde{" "}
+            <span className="font-medium">{m.dispositivos}</span> {m.dispositivos === 1 ? "dispositivo" : "dispositivos"}
+            {m.ultima_vez ? ` · última vez ${hora.format(new Date(m.ultima_vez))}` : ""}
+          </p>
+          <p>
+            Tiempo con la página visible: <span className="font-medium">{tiempo(m.segundos_visibles)}</span> ·{" "}
+            {m.imprimio ? "imprimió o guardó el PDF" : "no imprimió"}
+          </p>
+          {m.dispositivos >= 3 && (
+            <p className="text-xs text-zinc-500">Se abrió desde {m.dispositivos} dispositivos: posiblemente compartido.</p>
+          )}
+        </>
       )}
     </div>
   );

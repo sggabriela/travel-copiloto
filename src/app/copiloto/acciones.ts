@@ -173,3 +173,55 @@ export async function revocarLink(codigo: string): Promise<{ ok: boolean }> {
     .select("id");
   return { ok: !error && (data?.length ?? 0) > 0 };
 }
+
+export type MetricasLink = {
+  aperturas: number;
+  dispositivos: number;
+  ultima_vez: string | null;
+  segundos_visibles: number;
+  imprimio: boolean;
+};
+
+/** Link vigente de una versión (null si no hay) con sus métricas de apertura. */
+export async function linkDeVersion(consultaId: string, version: number): Promise<{ codigo: string; metricas: MetricasLink } | null> {
+  await usuarioActual();
+  if (typeof consultaId !== "string" || !Number.isInteger(version)) return null;
+  const supabase = await crearClienteSupabase();
+  const { data: fila } = await supabase.from("itinerarios").select("id").eq("consulta_id", consultaId).eq("version", version).maybeSingle();
+  if (!fila) return null;
+  const { data: link } = await supabase
+    .from("compartidos")
+    .select("id, codigo")
+    .eq("itinerario_id", fila.id)
+    .is("revocado_at", null)
+    .gt("vence_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!link) return null;
+  return { codigo: link.codigo, metricas: await leerMetricas(supabase, link.id) };
+}
+
+/** Métricas de un link por su código (solo de links propios). */
+export async function metricasDeLink(codigo: string): Promise<MetricasLink | null> {
+  await usuarioActual();
+  if (typeof codigo !== "string" || !FORMATO_CODIGO.test(codigo)) return null;
+  const supabase = await crearClienteSupabase();
+  const { data: link } = await supabase.from("compartidos").select("id").eq("codigo", codigo).maybeSingle();
+  return link ? leerMetricas(supabase, link.id) : null;
+}
+
+async function leerMetricas(supabase: Awaited<ReturnType<typeof crearClienteSupabase>>, compartidoId: string): Promise<MetricasLink> {
+  const { data } = await supabase
+    .from("resumen_compartidos")
+    .select("aperturas, dispositivos, ultima_vez, segundos_visibles, imprimio")
+    .eq("compartido_id", compartidoId)
+    .maybeSingle();
+  return {
+    aperturas: Number(data?.aperturas ?? 0),
+    dispositivos: Number(data?.dispositivos ?? 0),
+    ultima_vez: (data?.ultima_vez as string | null) ?? null,
+    segundos_visibles: Number(data?.segundos_visibles ?? 0),
+    imprimio: Boolean(data?.imprimio),
+  };
+}

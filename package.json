@@ -12,7 +12,9 @@
     "probar:ficha": "tsx --env-file=.env scripts/probar-ficha.mts",
     "probar:itinerario": "tsx --env-file=.env scripts/probar-itinerario.mts",
     "probar:ajustes": "tsx --env-file=.env scripts/probar-ajustes.mts",
-    "probar:compartir": "tsx --env-file=.env scripts/probar-compartir.mts"
+    "probar:compartir": "tsx --env-file=.env scripts/probar-compartir.mts",
+    "probar:metricas": "tsx --env-file=.env scripts/probar-metricas.mts",
+    "medir:velocidad": "tsx --env-file=.env scripts/medir-velocidad.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

@@ -8,6 +8,10 @@ import { catalogoComoTexto, esRegion, type Servicio } from "../catalogo";
 // Usa Claude Opus 5.5. Si Opus declina, el respaldo del servidor de Anthropic
 // lo reintenta con otro modelo dentro de la misma llamada.
 export const MODELO_ITINERARIO = "claude-opus-5-5";
+// Cuánto piensa el modelo. Medido el 1/12: con "low" la primera propuesta tarda 42 % menos pero en las
+// sierras armó menos servicios; los ajustes, que son cambios acotados, tardan 22 % menos sin perder calidad.
+export const ESFUERZO_PRIMERA_PROPUESTA: "low" | "medium" = "medium";
+export const ESFUERZO_AJUSTE: "low" | "medium" = "low";
 
 // Lo que devuelve la IA. Solo elige servicios por número; precios y totales los calcula el código.
 export const ItinerarioIASchema = z.object({
@@ -101,6 +105,8 @@ export type EntradaItinerario = {
   /** Para los ajustes: el itinerario vigente y lo que pide el asesor. */
   anterior?: Itinerario;
   ajuste?: string;
+  /** Cuánto piensa el modelo antes de responder. Si no se indica: "low" en los ajustes y "medium" en la primera propuesta. */
+  esfuerzo?: "low" | "medium";
 };
 
 /** Catálogo que ve la IA: el de la región del viaje, o todo si la región no está definida. */
@@ -149,7 +155,7 @@ export async function pedirItinerario(
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(ItinerarioIASchema) },
+    output_config: { effort: entrada.esfuerzo ?? (entrada.ajuste ? ESFUERZO_AJUSTE : ESFUERZO_PRIMERA_PROPUESTA), format: betaZodOutputFormat(ItinerarioIASchema) },
     system: SISTEMA,
     messages: [{ role: "user", content: partes.join("\n\n") }],
   });

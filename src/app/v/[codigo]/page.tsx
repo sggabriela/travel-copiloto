@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { leerCompartido } from "@/lib/compartir";
 import { BotonImprimir } from "./imprimir";
+import { RegistroVisita } from "./registro";
 
 // Página pública del cliente: sin login, sin buscadores, siempre al momento.
 export const metadata: Metadata = {
@@ -57,6 +58,7 @@ async function Propuesta({ params }: { params: PageProps<"/v/[codigo]">["params"
 
   return (
     <>
+      <RegistroVisita codigo={codigo} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold text-zinc-900">{it.titulo}</h1>
@@ -114,6 +116,9 @@ async function Propuesta({ params }: { params: PageProps<"/v/[codigo]">["params"
       </div>
       <p className="text-xs text-zinc-500">
         Propuesta sujeta a confirmación de tu asesor. Precios en dólares, sin vuelos.
+      </p>
+      <p className="text-xs text-zinc-500 print:hidden">
+        Este enlace registra aperturas, tiempo de lectura y desde cuántos dispositivos se abrió, para que tu asesor pueda ayudarte mejor.
       </p>
     </>
   );
